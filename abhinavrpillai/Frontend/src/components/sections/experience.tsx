@@ -6,7 +6,7 @@ import { SectionHeader } from "./section-header";
 import { Badge } from "../ui/badge";
 import { cn } from "@/lib/utils";
 import SectionWrapper from "../ui/section-wrapper";
-import { motion, useReducedMotion } from "motion/react";
+import { motion, useReducedMotion, useScroll, useTransform } from "motion/react";
 import { playSargamNote } from "@/lib/sounds";
 import { GitBranch, GitCommit, Terminal, Calendar, Building, Sparkles } from "lucide-react";
 
@@ -18,6 +18,13 @@ const GIT_COMMITS = [
 ];
 
 const ExperienceSection = () => {
+  const timelineRef = useRef<HTMLDivElement>(null);
+  const { scrollYProgress } = useScroll({
+    target: timelineRef,
+    offset: ["start 0.8", "end 0.6"],
+  });
+  const lineScaleY = useTransform(scrollYProgress, [0, 1], [0, 1]);
+
   return (
     <SectionWrapper
       id="experience"
@@ -51,16 +58,14 @@ const ExperienceSection = () => {
         </div>
 
         {/* Git Commit Graph Timeline */}
-        <div className="relative">
-          {/* Vertical Glowing Laser Rail (Shared absolute track) */}
-          <div className="absolute left-3 sm:left-5 top-3 bottom-6 w-0.5 -translate-x-1/2 bg-gradient-to-b from-primary via-indigo-500/50 to-border/40">
-            {/* Animated Laser Pulse traveling down the rail */}
-            <motion.div
-              animate={{ y: ["0%", "100%"] }}
-              transition={{ repeat: Infinity, duration: 4.5, ease: "linear" }}
-              className="w-1.5 -ml-0.5 h-24 rounded-full bg-gradient-to-b from-transparent via-cyan-400 to-transparent blur-[1px] opacity-75"
-            />
-          </div>
+        <div ref={timelineRef} className="relative">
+          {/* Base dim rail */}
+          <div className="absolute left-3 sm:left-5 top-3 bottom-6 w-0.5 -translate-x-1/2 bg-border/30" />
+          {/* Scroll-drawn Glowing Laser Rail */}
+          <motion.div
+            style={{ scaleY: lineScaleY }}
+            className="absolute left-3 sm:left-5 top-3 bottom-6 w-0.5 -translate-x-1/2 origin-top bg-gradient-to-b from-primary via-cyan-400 to-indigo-500 shadow-[0_0_12px_rgba(99,102,241,0.7)]"
+          />
 
           <div className="space-y-10 sm:space-y-12">
             {EXPERIENCE.map((exp, index) => (

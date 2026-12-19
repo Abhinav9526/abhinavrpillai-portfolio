@@ -10,7 +10,7 @@ dotenv.config();
 
 const app = express();
 const server = http.createServer(app);
-const wss = new WebSocket.Server({ server });
+const wss = new WebSocket.Server({ server, perMessageDeflate: false });
 
 const PORT = process.env.PORT || 3000;
 const CONFIG_FILE = path.join(__dirname, 'config.json');
@@ -116,6 +116,13 @@ wss.on('connection', (ws, req) => {
   if (ws._socket) {
     ws._socket.setNoDelay(true);
   }
+
+  // Keepalive ping every 25s so Render's reverse proxy doesn't stall/drop idle WebSockets
+  const heartbeat = setInterval(() => {
+    if (ws.readyState === WebSocket.OPEN) {
+      ws.ping();
+    }
+  }, 25000);
 
   if (urlPath !== '/media-stream' && urlPath !== '/web-stream') {
     ws.close(4000, 'Invalid stream route');
@@ -401,6 +408,7 @@ wss.on('connection', (ws, req) => {
   });
 
   ws.on('close', () => {
+    clearInterval(heartbeat);
     console.log(`Client WebSocket closed (${urlPath})`);
     if (geminiWs.readyState === WebSocket.OPEN || geminiWs.readyState === WebSocket.CONNECTING) {
       geminiWs.close();

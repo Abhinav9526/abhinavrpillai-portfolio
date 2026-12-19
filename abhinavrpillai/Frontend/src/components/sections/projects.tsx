@@ -9,7 +9,7 @@ import { FloatingDock } from "../ui/floating-dock";
 import { ScrollArea } from "../ui/scroll-area";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
-import { motion } from "motion/react";
+import { motion, useScroll, useTransform } from "motion/react";
 
 import projects, { Project } from "@/data/projects";
 import { SectionHeader } from "./section-header";
@@ -19,18 +19,74 @@ import ScrollingPreview from "../scrolling-preview";
 import LottiePlayer from "../lottie-player";
 
 const ProjectsSection = () => {
+  const trackRef = React.useRef<HTMLDivElement>(null);
+  const { scrollYProgress } = useScroll({
+    target: trackRef,
+    offset: ["start start", "end end"],
+  });
+
+  // Glide horizontally across all project cards as the user scrolls vertically
+  const x = useTransform(scrollYProgress, [0, 1], ["2%", "-68%"]);
+  const progressWidth = useTransform(scrollYProgress, [0, 1], ["0%", "100%"]);
+
   return (
-    <SectionWrapper id="projects" className="max-w-7xl mx-auto py-16 sm:py-24 px-4">
-      <div className="flex flex-row items-center justify-between md:justify-start gap-4 mb-8 select-none">
-        <SectionHeader id="projects" title="Projects" className="m-0" />
-        <div className="w-16 h-16 md:w-20 md:h-20 -mt-3 shrink-0">
-          <LottiePlayer src="https://lottie.host/82dfc7ea-257a-40a1-9457-4581297e88de/tB7P4o7v1O.json" />
+    <SectionWrapper id="projects" disableTransform className="relative w-full">
+      {/* Desktop: Awwwards Pinned Horizontal Showcase */}
+      <div ref={trackRef} className="hidden md:block relative h-[260vh]">
+        <div className="sticky top-0 h-screen flex flex-col justify-center overflow-hidden max-w-[100vw]">
+          <div className="max-w-7xl w-full mx-auto px-6 mb-6 flex items-center justify-between">
+            <div className="flex flex-row items-center gap-4 select-none">
+              <SectionHeader id="projects" title="Projects" className="m-0 text-left" />
+              <div className="w-16 h-16 md:w-20 md:h-20 -mt-3 shrink-0">
+                <LottiePlayer src="https://lottie.host/82dfc7ea-257a-40a1-9457-4581297e88de/tB7P4o7v1O.json" />
+              </div>
+            </div>
+            <div className="flex items-center gap-3 font-mono text-xs text-muted-foreground">
+              <span>SCROLL TO EXPLORE</span>
+              <div className="w-28 h-1 rounded-full bg-border overflow-hidden">
+                <motion.div
+                  style={{ width: progressWidth }}
+                  className="h-full bg-primary rounded-full"
+                />
+              </div>
+              <span className="text-foreground font-semibold">
+                {String(projects.length).padStart(2, "0")} WORKS
+              </span>
+            </div>
+          </div>
+
+          <motion.div
+            style={{ x }}
+            className="flex items-center gap-6 pl-8 pr-24 will-change-transform"
+          >
+            {projects.map((project, index) => (
+              <div
+                key={project.id}
+                className="shrink-0 w-[380px] lg:w-[420px] transition-transform duration-300 hover:-translate-y-2"
+              >
+                <div className="mb-2 flex items-center justify-between text-xs font-mono text-muted-foreground px-1">
+                  <span>{String(index + 1).padStart(2, "0")} / {project.category}</span>
+                </div>
+                <ProjectCard project={project} />
+              </div>
+            ))}
+          </motion.div>
         </div>
       </div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-        {projects.map((project) => (
-          <ProjectCard key={project.id} project={project} />
-        ))}
+
+      {/* Mobile: Clean responsive grid */}
+      <div className="md:hidden max-w-7xl mx-auto py-16 px-4">
+        <div className="flex flex-row items-center justify-between gap-4 mb-8 select-none">
+          <SectionHeader id="projects" title="Projects" className="m-0" />
+          <div className="w-16 h-16 -mt-3 shrink-0">
+            <LottiePlayer src="https://lottie.host/82dfc7ea-257a-40a1-9457-4581297e88de/tB7P4o7v1O.json" />
+          </div>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {projects.map((project) => (
+            <ProjectCard key={project.id} project={project} />
+          ))}
+        </div>
       </div>
     </SectionWrapper>
   );

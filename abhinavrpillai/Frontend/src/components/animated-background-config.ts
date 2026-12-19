@@ -35,12 +35,12 @@ export const STATES = {
   },
   experience: {
     desktop: {
-      scale: { x: 0.25, y: 0.25, z: 0.25 },
-      position: { x: 0, y: -40, z: 0 },
+      scale: { x: 0.22, y: 0.22, z: 0.22 },
+      position: { x: -200, y: -30, z: 0 },
       rotation: {
-        x: Math.PI / 12, // Slight tilt forward
+        x: Math.PI / 10, // Slight tilt forward
         y: -Math.PI / 4, // Rotate opposite to skills
-        z: 0,
+        z: 0.08,
       },
     },
     mobile: {
@@ -75,8 +75,8 @@ export const STATES = {
   },
   projects: {
     desktop: {
-      scale: { x: 0.25, y: 0.25, z: 0.25 },
-      position: { x: 0, y: -40, z: 0 },
+      scale: { x: 0.24, y: 0.24, z: 0.24 },
+      position: { x: 160, y: -30, z: 0 },
       rotation: {
         x: Math.PI,
         y: Math.PI / 3,

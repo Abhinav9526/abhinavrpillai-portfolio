@@ -1,8 +1,10 @@
 "use client";
 import React, { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
+import { useVisualMode } from "@/contexts/visual-mode";
 
 export default function ThreeBackground() {
+  const { visualMode } = useVisualMode();
   const containerRef = useRef<HTMLDivElement>(null);
   const mouseRef = useRef({ x: 0, y: 0 });
   const mouseNDC = useRef(new THREE.Vector2(-9999, -9999)); // Normalized device coordinates for Raycasting
@@ -149,9 +151,14 @@ export default function ThreeBackground() {
     };
     window.addEventListener("mousemove", handleMouseMove);
 
-    // Track scroll events
+    // Track normalized scroll progress (0..1) and scroll velocity
+    let lastScrollY = window.scrollY;
+    let scrollVelocity = 0;
     const handleScroll = () => {
-      scrollYRef.current = window.scrollY;
+      const currentY = window.scrollY;
+      scrollVelocity = Math.min(40, Math.abs(currentY - lastScrollY));
+      lastScrollY = currentY;
+      scrollYRef.current = currentY;
     };
     window.addEventListener("scroll", handleScroll, { passive: true });
 
@@ -174,13 +181,17 @@ export default function ThreeBackground() {
       const elapsedTime = clock.getElapsedTime();
       const mouse = mouseRef.current;
       const scrollY = scrollYRef.current;
+      const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      const scrollProgress = Math.min(1, Math.max(0, scrollY / maxScroll));
+      scrollVelocity = THREE.MathUtils.lerp(scrollVelocity, 0, 0.08);
 
-      // Update stars slowly rotating
-      stars.rotation.y = elapsedTime * 0.015;
+      // Update stars with scroll-linked depth rotation
+      stars.rotation.y = elapsedTime * 0.015 + scrollProgress * 0.6;
+      stars.rotation.x = THREE.MathUtils.lerp(stars.rotation.x, scrollProgress * 0.25, 0.06);
 
       // --- Update Floating Code Snippets Positions ---
       const baseCodeSpeed = 0.7;
-      const codeSpeedBoost = scrollY * 0.025; // Accelerate code speeds when scrolling down!
+      const codeSpeedBoost = scrollVelocity * 0.12; // Boost briefly while actively scrolling
       const totalCodeSpeed = baseCodeSpeed + codeSpeedBoost;
 
       codeMeshes.forEach((mesh, i) => {
@@ -207,9 +218,20 @@ export default function ThreeBackground() {
 
 
 
-      camera.position.x = THREE.MathUtils.lerp(camera.position.x, mouse.x * 5, 0.04);
-      camera.position.y = THREE.MathUtils.lerp(camera.position.y, -mouse.y * 5, 0.04);
-      camera.lookAt(0, 0, 0);
+      const baseZ = isMobile ? 28 : 24;
+      const targetZ = baseZ - Math.sin(scrollProgress * Math.PI) * 12;
+      const targetX = mouse.x * 5 + Math.sin(scrollProgress * Math.PI * 2) * 5;
+      const targetY = -mouse.y * 5 - scrollProgress * 6;
+
+      camera.position.x = THREE.MathUtils.lerp(camera.position.x, targetX, 0.06);
+      camera.position.y = THREE.MathUtils.lerp(camera.position.y, targetY, 0.06);
+      camera.position.z = THREE.MathUtils.lerp(camera.position.z, targetZ, 0.06);
+      camera.lookAt(0, -scrollProgress * 2.5, 0);
+      camera.rotation.z = THREE.MathUtils.lerp(
+        camera.rotation.z,
+        Math.sin(scrollProgress * Math.PI * 2) * 0.06,
+        0.06
+      );
 
       renderer.render(scene, camera);
       frameId = requestAnimationFrame(animate);
@@ -237,7 +259,9 @@ export default function ThreeBackground() {
   return (
     <div
       ref={containerRef}
-      className={`fixed inset-0 -z-10 w-full h-full pointer-events-none transition-colors duration-1000 ${bgClass}`}
+      className={`fixed inset-0 -z-10 w-full h-full pointer-events-none transition-all duration-700 ${
+        visualMode === "comic" ? "opacity-0" : `opacity-100 ${bgClass}`
+      }`}
     />
   );
 }

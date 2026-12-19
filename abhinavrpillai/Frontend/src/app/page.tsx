@@ -12,8 +12,13 @@ import ContactSection from "@/components/sections/contact";
 import HeroSection from "@/components/sections/hero";
 import SpotlightGlow from "@/components/spotlight-glow";
 import AudioPlayer from "@/components/audio-player";
+import ScrollChapterRail from "@/components/scroll-chapter-rail";
+import ComicPortfolio from "@/components/comic-portfolio";
+import { useVisualMode } from "@/contexts/visual-mode";
 
 function MainPage() {
+  const { visualMode } = useVisualMode();
+
   React.useEffect(() => {
     // When opening for the first time, ensure page starts at the top
     if (typeof window !== "undefined") {
@@ -24,11 +29,16 @@ function MainPage() {
     }
   }, []);
 
+  if (visualMode === "comic") {
+    return <ComicPortfolio />;
+  }
+
   return (
     <SmoothScroll>
       <ThreeBackground />
       <main className={cn("relative bg-background dark:bg-transparent")}>
         <AudioPlayer />
+        <ScrollChapterRail />
         <SpotlightGlow />
         <HeroSection />
         <SkillsSection />

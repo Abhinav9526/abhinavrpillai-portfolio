@@ -99,35 +99,48 @@ const KeyboardScene = ({ maxDpr }: { maxDpr: number }) => {
     triggerId: string,
     targetSection: Section,
     prevSection: Section,
-    start: string = "top 50%",
-    end: string = "bottom bottom"
+    start: string = "top 85%",
+    end: string = "top 25%"
   ) => {
     if (!splineApp) return;
     const kbd = splineApp.findObjectByName("keyboard");
     if (!kbd) return;
 
-    return gsap.timeline({
+    const prevState = getKeyboardState({ section: prevSection, isMobile });
+    const targetState = getKeyboardState({ section: targetSection, isMobile });
+
+    const tl = gsap.timeline({
       scrollTrigger: {
         trigger: triggerId,
         start,
         end,
-        scrub: true,
-        onEnter: () => {
-          setActiveSection(targetSection);
-          const state = getKeyboardState({ section: targetSection, isMobile });
-          gsap.to(kbd.scale, { ...state.scale, duration: 1 });
-          gsap.to(kbd.position, { ...state.position, duration: 1 });
-          gsap.to(kbd.rotation, { ...state.rotation, duration: 1 });
-        },
-        onLeaveBack: () => {
-          setActiveSection(prevSection);
-          const state = getKeyboardState({ section: prevSection, isMobile, });
-          gsap.to(kbd.scale, { ...state.scale, duration: 1 });
-          gsap.to(kbd.position, { ...state.position, duration: 1 });
-          gsap.to(kbd.rotation, { ...state.rotation, duration: 1 });
-        },
+        scrub: 0.8,
+        onEnter: () => setActiveSection(targetSection),
+        onEnterBack: () => setActiveSection(targetSection),
+        onLeaveBack: () => setActiveSection(prevSection),
       },
     });
+
+    tl.fromTo(
+      kbd.scale,
+      { ...prevState.scale },
+      { ...targetState.scale, ease: "none", immediateRender: false },
+      0
+    )
+      .fromTo(
+        kbd.position,
+        { ...prevState.position },
+        { ...targetState.position, ease: "none", immediateRender: false },
+        0
+      )
+      .fromTo(
+        kbd.rotation,
+        { ...prevState.rotation },
+        { ...targetState.rotation, ease: "none", immediateRender: false },
+        0
+      );
+
+    return tl;
   };
 
   const setupScrollAnimations = (): gsap.core.Timeline[] => {
@@ -139,12 +152,14 @@ const KeyboardScene = ({ maxDpr }: { maxDpr: number }) => {
     const heroState = getKeyboardState({ section: "hero", isMobile });
     gsap.set(kbd.scale, heroState.scale);
     gsap.set(kbd.position, heroState.position);
+    gsap.set(kbd.rotation, heroState.rotation);
 
-    // Section transitions
+    // Continuous scroll-scrubbed section transitions
     return [
-      createSectionTimeline("#skills", "skills", "hero"),
-      createSectionTimeline("#projects", "projects", "skills", "top 70%"),
-      createSectionTimeline("#contact", "contact", "projects", "top 30%"),
+      createSectionTimeline("#skills", "skills", "hero", "top 85%", "top 25%"),
+      createSectionTimeline("#experience", "experience", "skills", "top 85%", "top 25%"),
+      createSectionTimeline("#projects", "projects", "experience", "top 85%", "top 25%"),
+      createSectionTimeline("#contact", "contact", "projects", "top 85%", "top 25%"),
     ].filter(Boolean) as gsap.core.Timeline[];
   };
 
@@ -291,6 +306,7 @@ const KeyboardScene = ({ maxDpr }: { maxDpr: number }) => {
     if (!splineApp) return;
     handleSplineInteractions();
     const timelines = setupScrollAnimations();
+    ScrollTrigger.refresh();
     bongoAnimationRef.current = getBongoAnimation();
     keycapAnimationsRef.current = getKeycapsAnimation();
     return () => {

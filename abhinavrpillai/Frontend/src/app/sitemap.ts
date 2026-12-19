@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 import { config } from "@/data/config";
 
-const routes = ["/", "/resume", "/dev-portfolio", "/blogs"];
+const routes = ["/", "/resume", "/blogs"];
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const baseUrl = config.site;

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type CSSProperties } from "react";
-import { motion, AnimatePresence, useReducedMotion } from "motion/react";
+import { motion, AnimatePresence, useReducedMotion, useScroll, useVelocity, useTransform, useSpring } from "motion/react";
 import SectionWrapper from "../ui/section-wrapper";
 import { SectionHeader } from "./section-header";
 import { SKILLS } from "@/data/constants";
@@ -147,6 +147,11 @@ function SkillCard({ skill, index = 0 }: { skill: SkillItem; index: number }) {
  * Tech-stack section.
  */
 const SkillsSection = () => {
+  const { scrollY } = useScroll();
+  const scrollVelocity = useVelocity(scrollY);
+  const smoothVelocity = useSpring(scrollVelocity, { damping: 50, stiffness: 300 });
+  const skewY = useTransform(smoothVelocity, [-2000, 2000], [-3.5, 3.5]);
+
   return (
     <SectionWrapper
       id="skills"
@@ -158,13 +163,16 @@ const SkillsSection = () => {
         desc="Tools I build with"
         className="mb-6 sm:mb-8"
       />
-      <ul className="mx-auto grid w-full max-w-5xl grid-cols-2 gap-2.5 sm:gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+      <motion.ul
+        style={{ skewY }}
+        className="mx-auto grid w-full max-w-5xl grid-cols-2 gap-2.5 sm:gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 will-change-transform"
+      >
         {Object.values(SKILLS)
           .filter((skill) => !["Copilot", "GitHub Copilot"].includes(skill.label))
           .map((skill, index) => (
             <SkillCard key={skill.name} skill={skill as SkillItem} index={index} />
           ))}
-      </ul>
+      </motion.ul>
     </SectionWrapper>
   );
 };

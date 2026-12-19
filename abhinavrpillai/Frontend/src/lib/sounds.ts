@@ -232,6 +232,70 @@ export const playSargamNote = (index: number) => {
   }
 };
 
+const SCRAMBLE_FREQS = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
+
+/**
+ * Plays a subtle, crisp digital tick while text is scrambling.
+ */
+export const playScrambleTick = (step = 0) => {
+  try {
+    const ctx = getSargamContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    const freq = SCRAMBLE_FREQS[Math.abs(step) % SCRAMBLE_FREQS.length];
+
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(freq, now);
+    osc.frequency.exponentialRampToValueAtTime(freq * 1.15, now + 0.025);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.03, now + 0.004);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.035);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.04);
+  } catch {
+    // Graceful fallback
+  }
+};
+
+/**
+ * Plays a soft shimmer chime when the scrambled name resolves.
+ */
+export const playScrambleResolve = () => {
+  try {
+    const ctx = getSargamContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    const notes = [659.25, 987.77]; // E5 -> B5
+
+    notes.forEach((freq, i) => {
+      const start = now + i * 0.045;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, start);
+
+      gain.gain.setValueAtTime(0.001, start);
+      gain.gain.linearRampToValueAtTime(0.05, start + 0.006);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.22);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + 0.24);
+    });
+  } catch {
+    // Graceful fallback
+  }
+};
+
 // Plays a smooth skateboard rolling whoosh and energetic speed chime
 export const playSkateRollSound = () => {
   if (typeof window === "undefined") return;

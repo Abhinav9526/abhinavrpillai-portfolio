@@ -35,7 +35,7 @@ const QUICK_TOPICS = [
   { label: "📞 Contact Abhinav", prompt: "How can a recruiter or client reach out to you?" },
 ];
 
-// Resample floating point buffer from input rate to output rate
+// Linear-interpolation resample from input rate to output rate
 function resampleBuffer(inputBuffer: Float32Array, inputSampleRate: number, outputSampleRate: number): Float32Array {
   if (inputSampleRate === outputSampleRate) {
     return inputBuffer;
@@ -44,13 +44,52 @@ function resampleBuffer(inputBuffer: Float32Array, inputSampleRate: number, outp
   const newLength = Math.round(inputBuffer.length / ratio);
   const result = new Float32Array(newLength);
   for (let i = 0; i < newLength; i++) {
-    const nextIndex = Math.round(i * ratio);
-    if (nextIndex < inputBuffer.length) {
-      result[i] = inputBuffer[nextIndex];
-    }
+    const srcIdx = i * ratio;
+    const low = Math.floor(srcIdx);
+    const high = Math.min(low + 1, inputBuffer.length - 1);
+    const frac = srcIdx - low;
+    result[i] = inputBuffer[low] * (1 - frac) + inputBuffer[high] * frac;
   }
   return result;
 }
+
+function arrayBufferToBase64(buffer: ArrayBuffer): string {
+  const bytes = new Uint8Array(buffer);
+  let binary = "";
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  return btoa(binary);
+}
+
+function base64ToArrayBuffer(base64: string): ArrayBuffer {
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes.buffer;
+}
+
+const ABHINAV_VOICE_SYSTEM_INSTRUCTION =
+  "You are Abhinav (Abhinav R Pillai), a Software Engineer and Full Stack Developer. " +
+  "Act directly as the candidate yourself in a real interview (first-person voice). " +
+  "Do NOT say you are an assistant, and do NOT say you are speaking on behalf of someone. " +
+  "Answer all questions using 'I', 'me', and 'my' based on your resume. " +
+  "Explain your experience, projects, and skills in detail when answering questions. " +
+  "Adopt a natural young Indian English accent, cadence, and vocabulary. Always speak in English. " +
+  "Only speak in another language (such as Malayalam, Hindi, or Tamil) if the user explicitly asks you to.\n\n" +
+  "RESUME CONTEXT:\n" +
+  "- Name: Abhinav R Pillai (rpillaiabhinav@gmail.com, linkedin.com/in/abhinav-r-pillai-6b7b1a248)\n" +
+  "- Role: Full Stack Developer / Software Engineer with 1+ year of hands-on experience\n" +
+  "- Current: Software Engineer at Thoughtline Digital (Jan 2025 - Present, Thiruvananthapuram): scalable web apps, Playwright E2E automation, AI-powered resume builder, logistics fleet management system, custom AI chatbots, e-commerce platforms, online learning platforms, Power BI dashboards, RBAC & auth.\n" +
+  "- Past: ERP & HRMS Implementation Support at NDimensionZ Solutions Pvt Ltd (Oct 2024 - Dec 2024, Supplyco Project).\n" +
+  "- Internship: ASP.NET Full Stack Intern at Luminar Technolab (Jun 2024 - Nov 2024).\n" +
+  "- Education: B.Com in Commerce with Computer Application, College of Applied Science Adoor (2021 - 2024).\n" +
+  "- Skills: React, Next.js, Node.js, NestJS, TypeScript, JavaScript, MongoDB, PostgreSQL, MySQL, MS SQL Server, C#, ASP.NET, ADO.NET, PHP, Bootstrap, Power BI, Keycloak, Cerbos, Git, AI Tools, Claude Code.\n" +
+  "- Top Projects: BUYIT (ASP.NET/C#/MS SQL e-commerce), AI Resume Builder, Realtime Portfolio with AI Voice Call.\n" +
+  "- Languages: English, Malayalam.";
 
 // Convert float32 [-1.0, 1.0] samples to 16-bit signed PCM ArrayBuffer
 function float32ToPcm16(float32Array: Float32Array): ArrayBuffer {
@@ -116,6 +155,15 @@ export default function AIAgent() {
   const isMutedRef = useRef(isMuted);
   const isSpeakerOnRef = useRef(isSpeakerOn);
   const callStateRef = useRef(callState);
+  const micStatusRef = useRef(micStatus);
+  const isDirectGeminiRef = useRef<boolean>(false);
+
+  const updateMicStatus = useCallback((next: "idle" | "listening" | "speaking" | "muted" | "error" | "connecting") => {
+    if (micStatusRef.current !== next) {
+      micStatusRef.current = next;
+      setMicStatus(next);
+    }
+  }, []);
 
   useEffect(() => {
     setMounted(true);
@@ -151,27 +199,31 @@ export default function AIAgent() {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, showChat]);
 
-  // Real-time audio spectrum visualizer
+  // Real-time audio spectrum visualizer (throttled to ~20fps to avoid main-thread React churn)
   const startVisualizer = useCallback(() => {
-    const updateSpectrum = () => {
-      if (analyserRef.current && callStateRef.current === "connected") {
-        const dataArray = new Uint8Array(analyserRef.current.frequencyBinCount);
-        analyserRef.current.getByteFrequencyData(dataArray);
+    let lastDraw = 0;
+    const updateSpectrum = (now: number) => {
+      if (now - lastDraw >= 50) {
+        lastDraw = now;
+        if (analyserRef.current && callStateRef.current === "connected") {
+          const dataArray = new Uint8Array(analyserRef.current.frequencyBinCount);
+          analyserRef.current.getByteFrequencyData(dataArray);
 
-        const barsCount = 24;
-        const step = Math.max(1, Math.floor(dataArray.length / barsCount));
-        const newBars = new Array(barsCount).fill(0).map((_, i) => {
-          const val = dataArray[i * step] || 0;
-          const base = isAiSpeakingRef.current ? 20 : 10;
-          return Math.min(100, Math.max(base, (val / 255) * 100));
-        });
-        setSpectrumBars(newBars);
-      } else {
-        const t = Date.now() / 300;
-        const ambientBars = new Array(24).fill(0).map((_, i) => {
-          return 12 + Math.sin(t + i * 0.4) * 8;
-        });
-        setSpectrumBars(ambientBars);
+          const barsCount = 24;
+          const step = Math.max(1, Math.floor(dataArray.length / barsCount));
+          const newBars = new Array(barsCount).fill(0).map((_, i) => {
+            const val = dataArray[i * step] || 0;
+            const base = isAiSpeakingRef.current ? 20 : 10;
+            return Math.min(100, Math.max(base, (val / 255) * 100));
+          });
+          setSpectrumBars(newBars);
+        } else {
+          const t = Date.now() / 300;
+          const ambientBars = new Array(24).fill(0).map((_, i) => {
+            return 12 + Math.sin(t + i * 0.4) * 8;
+          });
+          setSpectrumBars(ambientBars);
+        }
       }
       animFrameRef.current = requestAnimationFrame(updateSpectrum);
     };
@@ -255,18 +307,16 @@ export default function AIAgent() {
 
       const curTime = audioCtx.currentTime;
 
-      // Sequential audio chunk scheduling:
-      // If playback is not running or timeline has fallen behind, start with a 30ms lead.
-      // Subsequent chunks seamlessly append end-to-end (NEVER reset into the past or overlap).
+      // Adaptive jitter buffer lead (160ms) prevents underruns over internet RTT
       if (nextPlayTimeRef.current < curTime) {
-        nextPlayTimeRef.current = curTime + 0.03;
+        nextPlayTimeRef.current = curTime + 0.16;
       }
 
       source.start(nextPlayTimeRef.current);
       nextPlayTimeRef.current += audioBuffer.duration;
 
       isAiSpeakingRef.current = true;
-      setMicStatus("speaking");
+      updateMicStatus("speaking");
 
       if (speakingTimerRef.current) {
         clearTimeout(speakingTimerRef.current);
@@ -274,7 +324,7 @@ export default function AIAgent() {
       const remainingSec = Math.max(0.1, nextPlayTimeRef.current - curTime);
       speakingTimerRef.current = setTimeout(() => {
         isAiSpeakingRef.current = false;
-        setMicStatus("idle");
+        updateMicStatus("idle");
       }, remainingSec * 1000 + 80);
 
       activeSourcesRef.current.push(source);
@@ -293,7 +343,7 @@ export default function AIAgent() {
       speakingTimerRef.current = null;
     }
     isAiSpeakingRef.current = false;
-    setMicStatus("idle");
+    updateMicStatus("idle");
 
     activeSourcesRef.current.forEach((source) => {
       try {
@@ -316,7 +366,7 @@ export default function AIAgent() {
     clearAudioQueue();
 
     setCallState("connected");
-    setMicStatus("connecting");
+    updateMicStatus("connecting");
 
     const audioCtx = audioContextRef.current;
     if (audioCtx) {
@@ -376,106 +426,219 @@ export default function AIAgent() {
 
     if (typeof window === "undefined") return;
 
-    // Resolve Render / Live WebSocket URL
-    let configuredWsUrl = process.env.NEXT_PUBLIC_AI_WS_URL?.trim();
+    // Prefer direct Browser-to-Gemini Live connection via short-lived ephemeral token (zero Render audio hop).
+    // Fall back to backend /web-stream proxy if ephemeral token minting is unavailable.
     let wsUrl = "";
+    let directModel = "models/gemini-2.5-flash-native-audio-latest";
+    let useDirectGemini = false;
 
-    if (configuredWsUrl) {
-      // Normalize Render URL: convert https/http to wss/ws and ensure /web-stream
-      wsUrl = configuredWsUrl.replace(/^http:/, "ws:").replace(/^https:/, "wss:");
-      if (!wsUrl.includes("/web-stream") && !wsUrl.includes("/media-stream")) {
-        wsUrl = wsUrl.replace(/\/+$/, "") + "/web-stream";
+    try {
+      const tokenRes = await fetch("/api/voice-token", { method: "POST" });
+      if (tokenRes.ok) {
+        const tokenData = await tokenRes.json();
+        if (tokenData?.token) {
+          wsUrl = `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?access_token=${encodeURIComponent(tokenData.token)}`;
+          if (tokenData.model) directModel = tokenData.model;
+          useDirectGemini = true;
+        }
       }
-    } else {
-      const isLocal = ["localhost", "127.0.0.1"].includes(window.location.hostname);
-      if (isLocal) {
-        wsUrl = `ws://${window.location.hostname}:3005/web-stream`;
+    } catch (e) {
+      console.warn("Ephemeral token endpoint unavailable, falling back to proxy:", e);
+    }
+
+    if (!useDirectGemini) {
+      const configuredWsUrl = process.env.NEXT_PUBLIC_AI_WS_URL?.trim();
+      if (configuredWsUrl) {
+        wsUrl = configuredWsUrl.replace(/^http:/, "ws:").replace(/^https:/, "wss:");
+        if (!wsUrl.includes("/web-stream") && !wsUrl.includes("/media-stream")) {
+          wsUrl = wsUrl.replace(/\/+$/, "") + "/web-stream";
+        }
       } else {
-        const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-        wsUrl = `${protocol}//${window.location.host}/web-stream`;
+        const isLocal = ["localhost", "127.0.0.1"].includes(window.location.hostname);
+        if (isLocal) {
+          wsUrl = `ws://${window.location.hostname}:3005/web-stream`;
+        } else {
+          const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+          wsUrl = `${protocol}//${window.location.host}/web-stream`;
+        }
       }
     }
 
-    console.log("Connecting to Render Gemini Live WebSocket:", wsUrl);
+    isDirectGeminiRef.current = useDirectGemini;
+    console.log(useDirectGemini ? "Connecting directly to Gemini Live API..." : `Connecting to proxy WebSocket: ${wsUrl}`);
 
     try {
       const socket = new WebSocket(wsUrl);
       socket.binaryType = "arraybuffer";
       socketRef.current = socket;
 
-      socket.onopen = () => {
-        console.log("Connected to Gemini Live Voice Agent on Render!");
-        setMicStatus("listening");
+      const startMicStreaming = () => {
+        if (!audioContextRef.current || !micStreamRef.current) return;
+        try {
+          const ctx = audioContextRef.current;
+          if (ctx.state === "suspended") {
+            ctx.resume().catch((e) => console.warn(e));
+          }
 
-        // Microphone streaming to Render
-        if (audioContextRef.current && micStreamRef.current) {
-          try {
-            const ctx = audioContextRef.current;
-            if (ctx.state === "suspended") {
-              ctx.resume().catch((e) => console.warn(e));
-            }
+          const mediaSource = ctx.createMediaStreamSource(micStreamRef.current);
+          mediaStreamSourceRef.current = mediaSource;
 
-            const mediaSource = ctx.createMediaStreamSource(micStreamRef.current);
-            mediaStreamSourceRef.current = mediaSource;
+          const scriptNode = ctx.createScriptProcessor(4096, 1, 1);
+          mediaSource.connect(scriptNode);
+          scriptNode.connect(ctx.destination);
+          scriptProcessorRef.current = scriptNode;
 
-            const scriptNode = ctx.createScriptProcessor(2048, 1, 1);
-            mediaSource.connect(scriptNode);
+          let lastBargeInTime = 0;
 
-            // Directly connect scriptNode to destination so Chromium keeps calling onaudioprocess continuously
-            scriptNode.connect(ctx.destination);
-            scriptProcessorRef.current = scriptNode;
+          scriptNode.onaudioprocess = (e) => {
+            const out = e.outputBuffer.getChannelData(0);
+            out.fill(0);
 
-            let lastBargeInTime = 0;
+            if (socketRef.current && socketRef.current.readyState === WebSocket.OPEN && !isMutedRef.current) {
+              const inputData = e.inputBuffer.getChannelData(0);
 
-            scriptNode.onaudioprocess = (e) => {
-              // 1. Always fill output buffer with 0 to prevent mic loopback to speakers
-              const out = e.outputBuffer.getChannelData(0);
-              out.fill(0);
+              let sum = 0;
+              for (let i = 0; i < inputData.length; i++) {
+                sum += inputData[i] * inputData[i];
+              }
+              const rms = Math.sqrt(sum / inputData.length);
+              const now = Date.now();
 
-              if (socketRef.current && socketRef.current.readyState === WebSocket.OPEN && !isMutedRef.current) {
-                const inputData = e.inputBuffer.getChannelData(0);
-
-                let sum = 0;
-                for (let i = 0; i < inputData.length; i++) {
-                  sum += inputData[i] * inputData[i];
+              if (isAiSpeakingRef.current && rms > 0.02 && now - lastBargeInTime > 600) {
+                lastBargeInTime = now;
+                clearAudioQueue();
+                if (!isDirectGeminiRef.current && socketRef.current.readyState === WebSocket.OPEN) {
+                  socketRef.current.send(JSON.stringify({ event: "interrupt" }));
                 }
-                const rms = Math.sqrt(sum / inputData.length);
-                const now = Date.now();
+              }
 
-                // 2. Barge-in (Interruption):
-                // If user speaks firmly while AI is answering, immediately halt local AI audio
-                if (isAiSpeakingRef.current && rms > 0.02) {
-                  if (now - lastBargeInTime > 600) {
-                    lastBargeInTime = now;
-                    clearAudioQueue();
-                    if (socketRef.current && socketRef.current.readyState === WebSocket.OPEN) {
-                      socketRef.current.send(JSON.stringify({ event: "interrupt" }));
-                    }
-                  }
-                }
+              if (rms > 0.005) {
+                if (!isAiSpeakingRef.current) updateMicStatus("listening");
+              } else if (!isAiSpeakingRef.current) {
+                updateMicStatus("idle");
+              }
 
-                // 3. Update visual status indicator
-                if (rms > 0.005) {
-                  if (!isAiSpeakingRef.current) {
-                    setMicStatus("listening");
-                  }
-                } else if (!isAiSpeakingRef.current) {
-                  setMicStatus("idle");
-                }
+              const resampled = resampleBuffer(inputData, ctx.sampleRate, 16000);
+              const pcm16 = float32ToPcm16(resampled);
 
-                // 4. Continuously stream 16kHz PCM audio chunk to Gemini on Render
-                const resampled = resampleBuffer(inputData, ctx.sampleRate, 16000);
-                const pcm16 = float32ToPcm16(resampled);
+              if (isDirectGeminiRef.current) {
+                socketRef.current.send(
+                  JSON.stringify({
+                    realtimeInput: {
+                      mediaChunks: [
+                        {
+                          mimeType: "audio/pcm;rate=16000",
+                          data: arrayBufferToBase64(pcm16),
+                        },
+                      ],
+                    },
+                  })
+                );
+              } else {
                 socketRef.current.send(pcm16);
               }
-            };
-          } catch (err) {
-            console.warn("Failed to attach mic to audio processor:", err);
-          }
+            }
+          };
+        } catch (err) {
+          console.warn("Failed to attach mic to audio processor:", err);
+        }
+      };
+
+      socket.onopen = () => {
+        if (useDirectGemini) {
+          console.log("Connected directly to Gemini Live API!");
+          socket.send(
+            JSON.stringify({
+              setup: {
+                model: directModel,
+                inputAudioTranscription: {},
+                outputAudioTranscription: {},
+                realtimeInputConfig: {
+                  automaticActivityDetection: {
+                    disabled: false,
+                    silenceDurationMs: 600,
+                  },
+                },
+                generationConfig: {
+                  responseModalities: ["AUDIO"],
+                  temperature: 0.4,
+                  speechConfig: {
+                    voiceConfig: {
+                      prebuiltVoiceConfig: {
+                        voiceName: "Puck",
+                      },
+                    },
+                  },
+                },
+                systemInstruction: {
+                  parts: [{ text: ABHINAV_VOICE_SYSTEM_INSTRUCTION }],
+                },
+              },
+            })
+          );
+        } else {
+          console.log("Connected to Gemini Live Voice Agent proxy!");
+          updateMicStatus("listening");
+          startMicStreaming();
         }
       };
 
       socket.onmessage = async (event) => {
+        if (useDirectGemini) {
+          try {
+            const rawText = event.data instanceof Blob ? await event.data.text() : String(event.data);
+            const response = JSON.parse(rawText);
+
+            if (response.setupComplete) {
+              updateMicStatus("listening");
+              startMicStreaming();
+              socket.send(
+                JSON.stringify({
+                  clientContent: {
+                    turns: [
+                      {
+                        role: "user",
+                        parts: [
+                          {
+                            text: "Hello, please start the call by saying: 'Hello! I am Abhinav R Pillai. How can I help you today?' in a warm, friendly Indian English voice.",
+                          },
+                        ],
+                      },
+                    ],
+                    turnComplete: true,
+                  },
+                })
+              );
+              return;
+            }
+
+            if (response.inputTranscription?.text) {
+              appendTranscript("user", response.inputTranscription.text);
+            }
+            if (response.serverContent?.outputTranscription?.text) {
+              appendTranscript("agent", response.serverContent.outputTranscription.text);
+            }
+
+            if (response.serverContent?.interrupted) {
+              clearAudioQueue();
+            } else if (response.serverContent?.modelTurn?.parts) {
+              const targetEpoch = epochRef.current;
+              for (const part of response.serverContent.modelTurn.parts) {
+                if (part.inlineData?.data && epochRef.current === targetEpoch) {
+                  const arrayBuffer = base64ToArrayBuffer(part.inlineData.data);
+                  const float32Audio = pcm16ToFloat32(arrayBuffer);
+                  if (float32Audio.length > 0) {
+                    queueAudioChunk(float32Audio);
+                  }
+                }
+              }
+            }
+          } catch (e) {
+            console.error("Error parsing Gemini Live message:", e);
+          }
+          return;
+        }
+
         if (typeof event.data === "string") {
           try {
             const data = JSON.parse(event.data);
@@ -488,15 +651,8 @@ export default function AIAgent() {
             console.error("Error parsing message from server:", e);
           }
         } else {
-          // Binary 24kHz PCM from Gemini Live via Render (handles both ArrayBuffer and Blob)
           const targetEpoch = epochRef.current;
-          let arrayBuffer: ArrayBuffer;
-          if (event.data instanceof Blob) {
-            arrayBuffer = await event.data.arrayBuffer();
-          } else {
-            arrayBuffer = event.data;
-          }
-          // If clearAudioQueue was called while waiting for arrayBuffer, discard the stale chunk!
+          const arrayBuffer = event.data instanceof Blob ? await event.data.arrayBuffer() : event.data;
           if (epochRef.current !== targetEpoch) return;
 
           const float32Audio = pcm16ToFloat32(arrayBuffer);
@@ -508,7 +664,7 @@ export default function AIAgent() {
 
       socket.onerror = (err) => {
         console.warn("WebSocket stream error:", err);
-        setMicStatus("error");
+        updateMicStatus("error");
       };
 
       socket.onclose = () => {
@@ -688,13 +844,24 @@ export default function AIAgent() {
     };
     setMessages((prev) => [...prev, userMsg]);
 
-    // Send chat text frame directly to Render Gemini Live WebSocket
+    // Send chat text frame directly to Gemini Live (or fallback proxy)
     if (socketRef.current && socketRef.current.readyState === WebSocket.OPEN) {
       try {
-        socketRef.current.send(JSON.stringify({ event: "chat", text: queryText }));
+        if (isDirectGeminiRef.current) {
+          socketRef.current.send(
+            JSON.stringify({
+              clientContent: {
+                turns: [{ role: "user", parts: [{ text: queryText }] }],
+                turnComplete: true,
+              },
+            })
+          );
+        } else {
+          socketRef.current.send(JSON.stringify({ event: "chat", text: queryText }));
+        }
       } catch (e) {}
     } else {
-      appendTranscript("agent", "Connecting to live voice server on Render...");
+      appendTranscript("agent", "Connecting to live voice server...");
     }
   };
 

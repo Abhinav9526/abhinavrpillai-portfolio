@@ -31,7 +31,7 @@ export async function POST(req: Request) {
       "- Past Work: ERP & HRMS Implementation Support at NDimensionZ Solutions Pvt Ltd (Oct 2024 - Dec 2024). Supplyco ERP project, HRMS payroll & attendance management.\n" +
       "- Internship: ASP.NET Full Stack at Luminar Technolab (Jun 2024 - Nov 2024).\n" +
       "- Education: B.Com in Commerce with Computer Application, College of Applied Science Adoor (2021 - 2024).\n" +
-      "- Skills: React, Next.js, Node.js, TypeScript, JavaScript, MongoDB, PostgreSQL, MS SQL, C#, ASP.NET, Tailwind CSS, REST APIs, AI tools, Power BI.\n" +
+      "- Skills: React, Next.js, Node.js, TypeScript, JavaScript, MongoDB, PostgreSQL, MS SQL, C#, ASP.NET, Tailwind CSS, REST APIs, AI tools, Power BI, Keycloak, Cerbos, Git, Claude Code.\n" +
       "- Top Projects: BUYIT (Full stack e-commerce with secure checkout), AI Resume Builder, Real-time Portfolio with Voice Call.\n" +
       "- Contact: rpillaiabhinav@gmail.com, linkedin.com/in/abhinav-r-pillai-6b7b1a248\n" +
       "- Languages: English, Malayalam.";

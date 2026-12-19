@@ -1,6 +1,7 @@
 import { cn } from "@/lib/utils";
 import Link from "next/link";
 import React from "react";
+import { motion, useScroll, useTransform } from "motion/react";
 import { Button } from "../ui/button";
 import { File, Github, Linkedin } from "lucide-react";
 import {
@@ -11,6 +12,7 @@ import {
 import { usePreloader } from "../preloader";
 import { BlurIn, BoxReveal } from "../reveal-animations";
 import ScrollDownIcon from "../scroll-down-icon";
+import { playScrambleTick, playScrambleResolve } from "@/lib/sounds";
 import { SiGithub, SiLinkedin, SiX } from "react-icons/si";
 import { config } from "@/data/config";
 
@@ -20,16 +22,28 @@ import LottiePlayer from "../lottie-player";
 
 const HeroSection = () => {
   const { isLoading } = usePreloader();
+  const heroRef = React.useRef<HTMLDivElement>(null);
+  const { scrollYProgress } = useScroll({
+    target: heroRef,
+    offset: ["start start", "end start"],
+  });
+
+  const leftY = useTransform(scrollYProgress, [0, 1], [0, -100]);
+  const leftScale = useTransform(scrollYProgress, [0, 1], [1, 0.88]);
+  const leftOpacity = useTransform(scrollYProgress, [0, 0.85], [1, 0]);
+  const rightY = useTransform(scrollYProgress, [0, 1], [0, -180]);
+  const rightOpacity = useTransform(scrollYProgress, [0, 0.85], [1, 0]);
 
   return (
     <SectionWrapper id="hero" className={cn("relative w-full min-h-screen md:h-screen")}>
-      <div className="grid grid-cols-1 md:grid-cols-2 min-h-screen">
-        <div
+      <div ref={heroRef} className="grid grid-cols-1 md:grid-cols-2 min-h-screen">
+        <motion.div
+          style={{ y: leftY, scale: leftScale, opacity: leftOpacity }}
           className={cn(
             "min-h-[auto] md:h-[calc(100dvh-4rem)] z-[2]",
             "col-span-1",
             "flex flex-col justify-start md:justify-center items-start",
-            "pt-24 sm:pt-28 pb-6 px-4 sm:px-8 md:p-16 lg:p-20 xl:p-24"
+            "pt-24 sm:pt-28 pb-6 px-4 sm:px-8 md:p-16 lg:p-20 xl:p-24 will-change-transform"
           )}
         >
           {!isLoading && (
@@ -139,8 +153,11 @@ const HeroSection = () => {
               </div>
             </div>
           )}
-        </div>
-        <div className="col-span-1 flex flex-col items-center justify-center p-4 sm:p-6 md:p-8 lg:p-12 z-[2] gap-3 pb-20 md:pb-12">
+        </motion.div>
+        <motion.div
+          style={{ y: rightY, opacity: rightOpacity }}
+          className="col-span-1 flex flex-col items-center justify-center p-4 sm:p-6 md:p-8 lg:p-12 z-[2] gap-3 pb-20 md:pb-12 will-change-transform"
+        >
           {!isLoading && (
             <>
               <div className="w-36 h-36 sm:w-48 sm:h-48 md:w-56 md:h-56 select-none -mb-2">
@@ -149,7 +166,7 @@ const HeroSection = () => {
               <HeroTerminal />
             </>
           )}
-        </div>
+        </motion.div>
       </div>
       <div className="hidden md:block absolute bottom-8 left-[50%] translate-x-[-50%] pointer-events-none">
         <ScrollDownIcon />
@@ -164,7 +181,7 @@ function ScrambleText({ text, delay = 0 }: { text: string; delay?: number }) {
   const [displayText, setDisplayText] = React.useState(text);
   const intervalRef = React.useRef<NodeJS.Timeout | null>(null);
 
-  const startScramble = React.useCallback(() => {
+  const startScramble = React.useCallback((withSound = false) => {
     if (intervalRef.current) {
       clearInterval(intervalRef.current);
     }
@@ -187,6 +204,10 @@ function ScrambleText({ text, delay = 0 }: { text: string; delay?: number }) {
           .join("");
       });
 
+      if (withSound && iteration % 2 === 0) {
+        playScrambleTick(iteration);
+      }
+
       iteration += 1;
       if (iteration > totalSteps) {
         if (intervalRef.current) {
@@ -194,13 +215,16 @@ function ScrambleText({ text, delay = 0 }: { text: string; delay?: number }) {
           intervalRef.current = null;
         }
         setDisplayText(text);
+        if (withSound) {
+          playScrambleResolve();
+        }
       }
     }, 30);
   }, [text]);
 
   React.useEffect(() => {
     const timer = setTimeout(() => {
-      startScramble();
+      startScramble(false);
     }, delay);
 
     return () => {
@@ -213,7 +237,7 @@ function ScrambleText({ text, delay = 0 }: { text: string; delay?: number }) {
 
   return (
     <span
-      onMouseEnter={startScramble}
+      onMouseEnter={() => startScramble(true)}
       className="block whitespace-nowrap transition-transform duration-200 hover:scale-[1.01] hover:text-foreground"
     >
       {displayText}

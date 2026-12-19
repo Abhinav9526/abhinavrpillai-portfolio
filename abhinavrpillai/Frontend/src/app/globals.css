@@ -28,7 +28,7 @@ html, body {
 }
 
 body {
-  overflow-x: hidden;
+  overflow-x: clip;
   position: relative;
   -webkit-text-size-adjust: 100%;
 }
@@ -298,4 +298,92 @@ body > canvas {
 .nl-badge {
   visibility: hidden !important;
   pointer-events: none !important;
+}
+
+/* ==========================================================================
+   COMIC UNIVERSE VISUAL MODE (html[data-visual-mode="comic"])
+   ========================================================================== */
+html[data-visual-mode="comic"] {
+  --background: 48 100% 96%;
+  --foreground: 222 47% 11%;
+  --card: 0 0% 100%;
+  --card-foreground: 222 47% 11%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 222 47% 11%;
+  --primary: 243 75% 55%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 48 96% 89%;
+  --secondary-foreground: 222 47% 11%;
+  --muted: 48 60% 92%;
+  --muted-foreground: 222 25% 32%;
+  --accent: 349 89% 60%;
+  --accent-foreground: 0 0% 100%;
+  --border: 222 47% 11%;
+}
+
+html[data-visual-mode="comic"] body {
+  background-color: #fffbeb !important;
+  color: #0f172a !important;
+  background-image: radial-gradient(rgba(15, 23, 42, 0.14) 1.5px, transparent 1.5px);
+  background-size: 14px 14px;
+}
+
+html.dark[data-visual-mode="comic"] {
+  --background: 222 47% 8%;
+  --foreground: 210 40% 98%;
+  --card: 222 47% 11%;
+  --card-foreground: 210 40% 98%;
+  --popover: 222 47% 11%;
+  --popover-foreground: 210 40% 98%;
+  --primary: 243 75% 65%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 217 33% 17%;
+  --secondary-foreground: 210 40% 98%;
+  --muted: 217 33% 17%;
+  --muted-foreground: 215 20% 65%;
+  --border: 48 96% 65%;
+}
+
+html.dark[data-visual-mode="comic"] body {
+  background-color: #0b1120 !important;
+  color: #f8fafc !important;
+  background-image: radial-gradient(rgba(99, 102, 241, 0.22) 1.5px, transparent 1.5px);
+  background-size: 14px 14px;
+}
+
+html[data-visual-mode="comic"] main {
+  background: transparent !important;
+}
+
+html:not(.dark)[data-visual-mode="comic"] #skills li,
+html:not(.dark)[data-visual-mode="comic"] #experience .rounded-xl,
+html:not(.dark)[data-visual-mode="comic"] #experience .rounded-2xl,
+html:not(.dark)[data-visual-mode="comic"] #education .rounded-xl,
+html:not(.dark)[data-visual-mode="comic"] #education .rounded-2xl,
+html:not(.dark)[data-visual-mode="comic"] #projects .rounded-lg,
+html:not(.dark)[data-visual-mode="comic"] #contact .rounded-xl,
+html:not(.dark)[data-visual-mode="comic"] #contact .rounded-2xl {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  border: 2.5px solid #0f172a !important;
+  box-shadow: 5px 5px 0px #0f172a !important;
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease !important;
+}
+
+html:not(.dark)[data-visual-mode="comic"] #skills li:hover {
+  background-color: #fde047 !important;
+  transform: translate(-2px, -4px) rotate(-1.5deg) !important;
+  box-shadow: 7px 7px 0px #4f46e5 !important;
+}
+
+html:not(.dark)[data-visual-mode="comic"] #skills li span,
+html:not(.dark)[data-visual-mode="comic"] #hero h1,
+html:not(.dark)[data-visual-mode="comic"] #hero p {
+  color: #0f172a !important;
+}
+
+html:not(.dark)[data-visual-mode="comic"] #hero .text-edge-outline {
+  -webkit-text-stroke: 2px #0f172a;
+  color: #fde047 !important;
+  text-shadow: 5px 5px 0px #4f46e5;
 }

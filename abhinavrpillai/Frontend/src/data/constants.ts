@@ -19,11 +19,13 @@ export enum SkillNames {
   BOOTSTRAP = "tailwind",   // Bootstrap mapped to Tailwind keycap
   PHP = "vue",             // PHP mapped to Vue keycap
   POWERBI = "nginx",       // Power BI mapped to Nginx keycap
-  ERP = "gcp",             // ERP mapped to GCP keycap
-  HRMS = "firebase",       // HRMS mapped to Firebase keycap
   AITOOLS = "npm",         // AI Tools mapped to NPM keycap
   PROMPTING = "vim",       // Prompting mapped to Vim keycap
   ADONET = "adonet",       // ADO.NET skill (grid only, doesn't map to 3D keycap)
+  KEYCLOAK = "keycloak",   // Keycloak skill (grid only)
+  CERBOS = "cerbos",       // Cerbos skill (grid only)
+  GIT = "git",             // Git skill (grid only)
+  CLAUDECODE = "claudecode", // Claude Code skill (grid only)
 }
 
 export type Skill = {
@@ -183,22 +185,6 @@ export const SKILLS: Record<SkillNames, Skill> = {
     color: "#f2c811",
     icon: "/assets/logos/powerbi.svg",
   },
-  [SkillNames.ERP]: {
-    id: 35,
-    name: "gcp",
-    label: "ERP Software",
-    shortDescription: "the brain of business operations, keeping workflows perfectly in sync ⚙️💼",
-    color: "#008fd3",
-    icon: "/assets/logos/sap.svg",
-  },
-  [SkillNames.HRMS]: {
-    id: 36,
-    name: "firebase",
-    label: "HRMS",
-    shortDescription: "managing human resources like a boss, tracking attendance and payroll effortlessly 👥💳",
-    color: "#e36f1e",
-    icon: "/assets/logos/workday.svg",
-  },
   [SkillNames.AITOOLS]: {
     id: 38,
     name: "npm",
@@ -222,6 +208,38 @@ export const SKILLS: Record<SkillNames, Skill> = {
     shortDescription: "the OG data access bridge, connecting C# to databases since day one 🔌💾",
     color: "#512bd4",
     icon: "https://cdn.jsdelivr.net/gh/devicons/devicon/icons/dotnetcore/dotnetcore-original.svg",
+  },
+  [SkillNames.KEYCLOAK]: {
+    id: 43,
+    name: "keycloak",
+    label: "Keycloak",
+    shortDescription: "enterprise identity and access management, keeping SSO and auth rock solid 🔐🛡️",
+    color: "#00b8e3",
+    icon: "https://cdn.jsdelivr.net/gh/selfhst/icons/svg/keycloak.svg",
+  },
+  [SkillNames.CERBOS]: {
+    id: 44,
+    name: "cerbos",
+    label: "Cerbos",
+    shortDescription: "fine-grained, policy-as-code authorization that scales effortlessly 📜⚖️",
+    color: "#f59e0b",
+    icon: "https://cdn.jsdelivr.net/gh/selfhst/icons/svg/cerbos.svg",
+  },
+  [SkillNames.GIT]: {
+    id: 45,
+    name: "git",
+    label: "Git",
+    shortDescription: "the time machine for code, saving devs from 'oops' since 2005 🌿⏳",
+    color: "#f05032",
+    icon: "https://cdn.jsdelivr.net/gh/devicons/devicon/icons/git/git-original.svg",
+  },
+  [SkillNames.CLAUDECODE]: {
+    id: 46,
+    name: "claudecode",
+    label: "Claude Code",
+    shortDescription: "agentic terminal coding sidekick, shipping features at warp speed 🤖⚡",
+    color: "#d97757",
+    icon: "https://cdn.jsdelivr.net/gh/selfhst/icons/svg/claude.svg",
   },
 };
 
@@ -281,8 +299,6 @@ export const EXPERIENCE: Experience[] = [
       "Ensured smooth operation of HRMS by troubleshooting and providing ongoing support for system enhancements.",
     ],
     skills: [
-      SkillNames.ERP,
-      SkillNames.HRMS,
       SkillNames.MYSQL,
     ],
   },

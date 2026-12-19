@@ -13,6 +13,8 @@ import { config } from "@/data/config";
 import OnlineUsers from "../realtime/online-users";
 import { GitHubStarsButton } from "../ui/shadcn-io/github-stars-button";
 import AceTernityLogo from "../logos/aceternity";
+import { useVisualMode } from "@/contexts/visual-mode";
+import { BookOpen, Monitor } from "lucide-react";
 
 interface HeaderProps {
   loader?: boolean;
@@ -21,6 +23,7 @@ interface HeaderProps {
 const Header = ({ loader }: HeaderProps) => {
   const [isActive, setIsActive] = useState<boolean>(false);
   const isHome = usePathname() === "/";
+  const { visualMode, setVisualMode } = useVisualMode();
   return (
     <motion.header
       className={cn(
@@ -61,6 +64,29 @@ const Header = ({ loader }: HeaderProps) => {
         </Button>
 
         <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setVisualMode(visualMode === "comic" ? "classic" : "comic")}
+            title={visualMode === "comic" ? "Switch to Classic 3D Mode" : "Switch to Comic Universe Mode"}
+            className={cn(
+              "flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold transition-all cursor-pointer",
+              visualMode === "comic"
+                ? "bg-amber-300 text-slate-950 border-2 border-slate-950 shadow-[2px_2px_0px_#0f172a]"
+                : "bg-secondary/60 text-foreground border border-border hover:border-primary/60"
+            )}
+          >
+            {visualMode === "comic" ? (
+              <>
+                <Monitor className="w-3.5 h-3.5" />
+                <span>Classic</span>
+              </>
+            ) : (
+              <>
+                <BookOpen className="w-3.5 h-3.5 text-amber-400" />
+                <span>Comic</span>
+              </>
+            )}
+          </button>
           <FunnyThemeToggle className="w-5 h-5 sm:w-6 sm:h-6 hidden md:flex" />
           {isHome && process.env.NEXT_PUBLIC_WS_URL && <OnlineUsers />}
           {config.githubUsername && config.githubRepo && (
